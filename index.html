@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Room Menu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Kanvas 3D Full Layar -->
+    <canvas id="roomCanvas" class="room-canvas"></canvas>
+
+    <!-- Overlay Label Kecil di Atas Objek 3D -->
+    <div id="labelsLayer" class="labels-layer"></div>
+
+    <!-- HUD Atas Pelanggan -->
+    <header class="hud-top">
+      <div class="hud-left">
+        <button id="btnBack" type="button" class="btn-back is-hidden" aria-label="Kembali">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span>Kembali</span>
+        </button>
+
+        <div class="brand-pill">
+          <span id="hudTitle" class="brand-title">Memuat Menu...</span>
+          <span id="hudSubtitle" class="brand-subtitle">Menghubungkan ke ruangan</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btnToggleSearch" type="button" class="btn-icon is-hidden" title="Cari Menu" aria-label="Cari Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+        </button>
+
+        <button id="btnResetCamera" type="button" class="btn-icon" title="Reset Sudut Kamera" aria-label="Reset Kamera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btnRefreshData" type="button" class="btn-icon" title="Muat Ulang Data" aria-label="Refresh Data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bar Pencarian Meja Menu (Tahap 2) -->
+    <div id="tableSearchBar" class="table-search-bar is-hidden">
+      <form id="tableSearchForm" class="table-search-form" onsubmit="event.preventDefault();">
+        <input id="tableSearchInput" type="search" placeholder="Cari nama minuman atau makanan..." autocomplete="off" />
+        <button id="btnTableSearchSubmit" type="submit" class="btn-primary-sm">Cari</button>
+        <button id="btnTableSearchClear" type="button" class="btn-ghost-sm">Reset</button>
+      </form>
+    </div>
+
+    <!-- Indikator Loading Halus -->
+    <div id="sceneLoader" class="scene-loader is-hidden">
+      <span class="spinner"></span>
+      <span>Menyiapkan ruangan 3D...</span>
+    </div>
+
+    <!-- Keadaan Kosong (Jika kategori/menu belum ada) -->
+    <div id="emptyStateBanner" class="empty-banner is-hidden">
+      <p id="emptyStateText">Belum ada menu di kategori ini.</p>
+    </div>
+
+    <!-- HUD Bawah (Petunjuk & Pagination Meja) -->
+    <div class="hud-bottom">
+      <div id="tablePager" class="table-pager is-hidden">
+        <button id="btnTablePrev" type="button" class="btn-pager" aria-label="Meja Sebelumnya">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <span id="tablePageInfo" class="pager-info">Meja 1 / 1</span>
+        <button id="btnTableNext" type="button" class="btn-pager" aria-label="Meja Berikutnya">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="hudHint" class="hud-hint">
+        Geser layar untuk melihat ruangan • Ketuk objek di atas meja
+      </div>
+    </div>
+
+    <!-- Tombol Admin Kecil & Samar di Pojok Bawah Kanan -->
+    <button id="btnAdminCorner" type="button" class="btn-admin-corner" title="Pengelola Menu" aria-label="Admin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+    </button>
+
+    <!-- Panel Detail Menu (Tahap 3) -->
+    <section id="detailPanel" class="detail-panel is-hidden" aria-live="polite">
+      <div class="detail-meta-row">
+        <span id="detailCode" class="detail-code">MNU-001</span>
+        <span id="detailStatus" class="status-badge is-available">Tersedia</span>
+      </div>
+      <h1 id="detailName" class="detail-name">Nama Menu</h1>
+      <p id="detailCategory" class="detail-category">Kategori</p>
+      <div id="detailPrice" class="detail-price">Rp 0</div>
+      <p id="detailDescription" class="detail-desc">Deskripsi menu.</p>
+      <div class="detail-tip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2a10 10 0 1 0 10 10" />
+          <path d="M22 2l-4 4-4-4" />
+        </svg>
+        <span>Sentuh &amp; geser objek di atas untuk memutar tampilan 3D 360°</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Setup Koneksi Supabase (Muncul hanya jika URL/Key belum diisi) -->
+  <div id="setupModal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Hubungkan Database Supabase</h2>
+      </div>
+      <p class="modal-lead">
+        Masukkan <strong>Project URL</strong> dan <strong>Anon Public Key</strong> dari Supabase Anda (atau isi permanen di file <code>js/config.js</code> sebelum push ke GitHub). Pastikan file <code>supabase/schema.sql</code> sudah dijalankan di SQL Editor Supabase.
+      </p>
+      <form id="setupForm" class="stack-form" onsubmit="event.preventDefault();">
+        <label class="field">
+          <span>Supabase Project URL</span>
+          <input id="setupUrlInput" type="url" required placeholder="https://xxxxx.supabase.co" />
+        </label>
+        <label class="field">
+          <span>Supabase Anon Public Key</span>
+          <textarea id="setupKeyInput" rows="3" required placeholder="eyJhbGciOiJIUzI1NiIs..."></textarea>
+        </label>
+        <div class="modal-actions">
+          <button id="btnSetupSave" type="submit" class="btn-primary">Simpan &amp; Muat Ruangan 3D</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Login PIN Admin -->
+  <div id="pinModal" class="modal-backdrop is-hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2>Masuk Mode Admin</h2>
+        <button id="btnClosePinModal" type="button" class="btn-close" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="modal-lead">Masukkan Kode PIN rahasia (minimal 6 digit). PIN bawaan awal: <strong>123456</strong>.</p>
+      <form id="pinForm" class="stack-form" onsubmit="event.preventDefault();">
+        <label class="field">
+          <span>Kode PIN Admin</span>
+          <input id="pinInput" type="password" inputmode="numeric" minlength="6" required placeholder="••••••" autocomplete="current-password" />
+        </label>
+        <div class="modal-actions">
+          <button id="btnPinCancel" type="button" class="btn-secondary">Batal</button>
+          <button id="btnPinSubmit" type="submit" class="btn-primary">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panel Dashboard Admin (Mobile-Friendly) -->
+  <div id="adminOverlay" class="admin-overlay is-hidden">
+    <div class="admin-shell">
+      <header class="admin-header">
+        <div class="admin-brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+          <div>
+            <h2>Panel Kelola Menu</h2>
+            <span id="adminPlaceLabel">3D Room Menu</span>
+          </div>
+        </div>
+        <div class="admin-header-actions">
+          <button id="btnAdminLogout" type="button" class="btn-ghost-sm">Keluar Sesi</button>
+          <button id="btnAdminClose" type="button" class="btn-secondary-sm">Tutup</button>
+        </div>
+      </header>
+
+      <!-- Ringkasan Grid 3 Kolom (Anti-Tumpuk) -->
+      <div class="admin-metrics-grid">
+        <div class="metric-card">
+          <span class="metric-label">Total Menu</span>
+          <strong id="metricTotalMenu" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Kategori</span>
+          <strong id="metricTotalCat" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Database</span>
+          <strong class="metric-value metric-ok">Aktif</strong>
+        </div>
+      </div>
+
+      <!-- Navigasi Tab Admin -->
+      <nav class="admin-tabs" role="tablist">
+        <button type="button" class="admin-tab is-active" data-tab="menus">Daftar Menu</button>
+        <button type="button" class="admin-tab" data-tab="categories">Kategori</button>
+        <button type="button" class="admin-tab" data-tab="settings">Pengaturan</button>
+      </nav>
+
+      <!-- Tab 1: Daftar Menu -->
+      <section id="tabMenus" class="admin-tab-body">
+        <div class="admin-toolbar">
+          <form id="adminSearchForm" class="admin-filter-group" onsubmit="event.preventDefault();">
+            <input id="adminMenuSearch" type="search" placeholder="Cari nama / kode menu..." />
+            <select id="adminMenuCatFilter">
+              <option value="">Semua Kategori</option>
+            </select>
+            <button type="submit" class="btn-secondary-sm">Filter</button>
+          </form>
+          <button id="btnAddMenu" type="button" class="btn-primary-sm">+ Tambah Menu</button>
+        </div>
+
+        <div class="responsive-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Menu &amp; Kode</th>
+                <th>Kategori &amp; Bentuk 3D</th>
+                <th>Harga &amp; Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminMenuTableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="admin-pagination">
+          <span id="adminMenuPageInfo">Menampilkan 0 dari 0</span>
+          <div class="pager-btns">
+            <button id="btnAdminMenuPrev" type="button" class="btn-secondary-sm">Sebelumnya</button>
+            <button id="btnAdminMenuNext" type="button" class="btn-secondary-sm">Berikutnya</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Kategori -->
+      <section id="tabCategories" class="admin-tab-body is-hidden">
+        <div class="admin-toolbar">
+          <p class="toolbar-note">Atur kategori yang tampil sebagai objek 3D di lobi awal.</p>
+          <button id="btnAddCategory" type="button" class="btn-primary-sm">+ Tambah Kategori</button>
+        </div>
+
+        <div class="responsive-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kategori &amp; Kode</th>
+                <th>Objek 3D Lobi</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminCatTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab 3: Pengaturan -->
+      <section id="tabSettings" class="admin-tab-body is-hidden">
+        <form id="settingsForm" class="stack-form settings-card" onsubmit="event.preventDefault();">
+          <label class="field">
+            <span>Nama Kafe / Restoran</span>
+            <input id="setPlaceName" type="text" required placeholder="Contoh: Kopi &amp; Rasa Bistro" />
+          </label>
+          <label class="field">
+            <span>Teks Sapaan Lobi 3D</span>
+            <input id="setWelcomeText" type="text" required placeholder="Sentuh objek di atas meja untuk memilih kategori menu" />
+          </label>
+          <label class="field">
+            <span>Ganti PIN Admin (Opsional, minimal 6 digit)</span>
+            <input id="setNewPin" type="password" inputmode="numeric" minlength="6" placeholder="Kosongkan jika tidak ingin ganti PIN" />
+          </label>
+          <div class="modal-actions">
+            <button id="btnSaveSettings" type="submit" class="btn-primary">Simpan Pengaturan</button>
+          </div>
+        </form>
+
+        <div class="settings-card settings-danger-zone">
+          <h3>Koneksi Supabase Lokal</h3>
+          <p>Jika Anda ingin mengganti URL/Key Supabase yang tersimpan di browser ini, klik tombol di bawah.</p>
+          <button id="btnResetSupabaseConfig" type="button" class="btn-secondary-sm">Ubah Koneksi Supabase</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Menu -->
+  <div id="menuFormModal" class="modal-backdrop is-hidden">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h2 id="menuModalTitle">Tambah Menu Baru</h2>
+        <button id="btnCloseMenuModal" type="button" class="btn-close" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="menuForm" class="stack-form" onsubmit="event.preventDefault();">
+        <input id="menuIdInput" type="hidden" />
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Kode Menu (Otomatis)</span>
+            <input id="menuCodeInput" type="text" readonly />
+          </label>
+          <label class="field">
+            <span>Kategori</span>
+            <select id="menuCategoryInput" required></select>
+          </label>
+        </div>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Nama Menu</span>
+            <input id="menuNameInput" type="text" required placeholder="Contoh: Jus Mangga Harum" />
+          </label>
+          <label class="field">
+            <span>Harga (Rp)</span>
+            <input id="menuPriceInput" type="number" min="0" step="500" required placeholder="22000" />
+          </label>
+        </div>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Bentuk Objek 3D</span>
+            <select id="menuPresetInput" required></select>
+          </label>
+          <label class="field">
+            <span>Urutan Tampil</span>
+            <input id="menuSortInput" type="number" min="1" value="1" required />
+          </label>
+        </div>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Warna Utama / Isi Minuman</span>
+            <div class="color-row">
+              <input id="menuLiquidColorInput" type="color" value="#F59E0B" />
+              <span id="menuLiquidHex" class="color-hex">#F59E0B</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Warna Aksen / Sedotan / Garnish</span>
+            <div class="color-row">
+              <input id="menuAccentColorInput" type="color" value="#10B981" />
+              <span id="menuAccentHex" class="color-hex">#10B981</span>
+            </div>
+          </label>
+        </div>
+
+        <div id="customGlbGroup" class="glb-upload-box">
+          <label class="field">
+            <span>File Model 3D Custom (.glb / .gltf - Opsional)</span>
+            <input id="menuGlbUrlInput" type="url" placeholder="https://... (atau unggah file .glb di bawah)" />
+          </label>
+          <div class="glb-upload-row">
+            <input id="menuGlbFileInput" type="file" accept=".glb,.gltf" />
+            <button id="btnUploadGlb" type="button" class="btn-secondary-sm">Unggah .glb ke Supabase</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Deskripsi Menu</span>
+          <textarea id="menuDescInput" rows="3" placeholder="Ceritakan bahan, rasa, dan keistimewaan menu ini..."></textarea>
+        </label>
+
+        <label class="checkbox-field">
+          <input id="menuAvailableInput" type="checkbox" checked />
+          <span>Menu sedang tersedia untuk dipesan</span>
+        </label>
+
+        <div class="modal-actions">
+          <button id="btnCancelMenuForm" type="button" class="btn-secondary">Batal</button>
+          <button id="btnSaveMenuForm" type="submit" class="btn-primary">Simpan Menu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Kategori -->
+  <div id="catFormModal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="catModalTitle">Tambah Kategori</h2>
+        <button id="btnCloseCatModal" type="button" class="btn-close" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="catForm" class="stack-form" onsubmit="event.preventDefault();">
+        <input id="catIdInput" type="hidden" />
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Kode Kategori (Otomatis)</span>
+            <input id="catCodeInput" type="text" readonly />
+          </label>
+          <label class="field">
+            <span>Urutan Tampil</span>
+            <input id="catSortInput" type="number" min="1" value="1" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>Nama Kategori</span>
+          <input id="catNameInput" type="text" required placeholder="Contoh: Minuman Segar" />
+        </label>
+        <label class="field">
+          <span>Keterangan Singkat</span>
+          <input id="catSubtitleInput" type="text" placeholder="Contoh: Jus buah alami &amp; es segar" />
+        </label>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Bentuk Objek 3D di Lobi</span>
+            <select id="catPresetInput" required></select>
+          </label>
+          <label class="field">
+            <span>Warna Aksen</span>
+            <div class="color-row">
+              <input id="catColorInput" type="color" value="#D97706" />
+              <span id="catColorHex" class="color-hex">#D97706</span>
+            </div>
+          </label>
+        </div>
+        <label class="checkbox-field">
+          <input id="catActiveInput" type="checkbox" checked />
+          <span>Tampilkan kategori di halaman awal</span>
+        </label>
+        <div class="modal-actions">
+          <button id="btnCancelCatForm" type="button" class="btn-secondary">Batal</button>
+          <button id="btnSaveCatForm" type="submit" class="btn-primary">Simpan Kategori</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Kustom (Pengganti confirm() bawaan browser) -->
+  <div id="confirmModal" class="modal-backdrop is-hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Konfirmasi</h2>
+      </div>
+      <p id="confirmMessage" class="modal-lead">Apakah Anda yakin?</p>
+      <div class="modal-actions">
+        <button id="btnConfirmCancel" type="button" class="btn-secondary">Batal</button>
+        <button id="btnConfirmOk" type="button" class="btn-danger">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
